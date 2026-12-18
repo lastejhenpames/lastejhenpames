@@ -1,0 +1,43 @@
+name: Day/night profile banner
+
+on:
+  schedule:
+    # 06:00 and 18:00 Asia/Manila (UTC+8, no DST)
+    - cron: "0 22 * * *"
+    - cron: "0 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: banner-day-night
+  cancel-in-progress: false
+
+jobs:
+  swap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Point README at the banner for the current PH time
+        run: |
+          hour=$(TZ=Asia/Manila date +%H)
+          hour=$((10#$hour))
+          if [ "$hour" -ge 6 ] && [ "$hour" -lt 18 ]; then
+            target="banner-day.gif"
+          else
+            target="banner-night.gif"
+          fi
+          sed -i -E "s#\./banner-(day|night)\.gif#./$target#g" README.md
+          echo "PH hour $hour -> $target"
+      - name: Commit only if the banner changed
+        run: |
+          if git diff --quiet README.md; then
+            echo "Already on the right banner."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "Swap profile banner for PH day/night"
+          git push
